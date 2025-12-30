@@ -1,0 +1,27 @@
+- name: Instalar Stack de Monitoreo (Prometheus + Grafana)
+  hosts: localhost
+  connection: local
+  tasks:
+    - name: Agregar repo de Prometheus Community
+      kubernetes.core.helm_repository:
+        name: prometheus-community
+        repo_url: "https://prometheus-community.github.io/helm-charts"
+
+    - name: Actualizar repositorios de Helm
+      ansible.builtin.command: helm repo update
+
+    - name: Instalar Kube-Prometheus-Stack
+      kubernetes.core.helm:
+        name: monitoring
+        chart_ref: prometheus-community/kube-prometheus-stack
+        release_namespace: monitoring
+        create_namespace: true
+        wait: yes
+        timeout: "600s"
+        values:
+          # Esto asegura que los CRDs se instalen con el Chart
+          prometheusOperator:
+            manageCrds: true
+          grafana:
+            service:
+              type: LoadBalancer

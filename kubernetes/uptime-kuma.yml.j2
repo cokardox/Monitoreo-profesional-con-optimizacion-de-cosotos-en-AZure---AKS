@@ -1,0 +1,68 @@
+# 1. Definimos una StorageClass personalizada que NO borra el disco de Azure
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: kuma-retain-storage
+provisioner: disk.csi.azure.com
+reclaimPolicy: Retain # <--- IMPORTANTE: Al borrar el PVC, el disco de Azure SE QUEDA.
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  skuName: StandardSSD_LRS
+---
+# 2. Solicitamos el disco usando esa StorageClass
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kuma-data-pvc
+  namespace: apps
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: kuma-retain-storage
+  resources:
+    requests:
+      storage: 4Gi
+---
+# 3. La Aplicación (Deployment) - Se mantiene igual
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uptime-kuma
+  namespace: apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: uptime-kuma
+  template:
+    metadata:
+      labels:
+        app: uptime-kuma
+    spec:
+      containers:
+      - name: uptime-kuma
+        image: louislam/uptime-kuma:latest
+        ports:
+        - containerPort: 3001
+        volumeMounts:
+        - name: kuma-storage
+          mountPath: /app/data
+      volumes:
+      - name: kuma-storage
+        persistentVolumeClaim:
+          claimName: kuma-data-pvc
+---
+# 4. Service LoadBalancer
+apiVersion: v1
+kind: Service
+metadata:
+  name: uptime-kuma-service
+  namespace: apps
+spec:
+  type: LoadBalancer
+  ports:
+  - port: 80
+    targetPort: 3001
+  selector:
+    app: uptime-kuma

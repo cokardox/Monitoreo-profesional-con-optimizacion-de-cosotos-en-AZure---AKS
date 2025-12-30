@@ -1,0 +1,20 @@
+---
+- name: Desplegar Uptime Kuma con Variables Dinámicas
+  hosts: localhost
+  connection: local
+  # CAMBIO AQUÍ: En lugar de 'vars', usamos 'vars_files' para leer el archivo de Terraform
+  vars_files:
+    - vars.yml
+
+  tasks:
+    - name: Crear namespace para aplicaciones (por si no existe)
+      kubernetes.core.k8s:
+        name: apps
+        kind: Namespace
+        state: present
+
+    - name: Aplicar manifiesto usando plantilla dinamicamente
+      kubernetes.core.k8s:
+        state: present
+        template: ../kubernetes/uptime-kuma.yml.j2 
+        namespace: apps
